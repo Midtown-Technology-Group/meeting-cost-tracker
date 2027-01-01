@@ -6,6 +6,7 @@ import sysconfig
 from pathlib import Path
 
 import pytest
+from rich.text import Text
 
 
 def _script_path(command):
@@ -37,7 +38,7 @@ def test_installed_script_dispatches(command, args, expected):
         [str(executable), *args], capture_output=True, text=True, timeout=15, check=False
     )
     assert result.returncode == 0, result.stderr
-    assert expected in result.stdout
+    assert expected in Text.from_ansi(result.stdout).plain
 
 
 @pytest.mark.parametrize("command", ["mct", "meeting-cost"])
@@ -47,4 +48,4 @@ def test_installed_script_rejects_unknown_command(command):
         [str(executable), "not-a-command"], capture_output=True, text=True, timeout=15, check=False
     )
     assert result.returncode != 0
-    assert "No such command" in result.stderr
+    assert "No such command" in Text.from_ansi(result.stderr).plain

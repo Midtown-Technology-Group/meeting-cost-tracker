@@ -13,6 +13,7 @@ from msgraph.generated.models.event import Event
 from msgraph.generated.models.recipient import Recipient
 from msgraph.generated.models.response_status import ResponseStatus
 from msgraph.generated.models.response_type import ResponseType
+from rich.text import Text
 from typer.testing import CliRunner
 
 from meeting_cost_tracker import cli
@@ -131,7 +132,7 @@ def test_invalid_override_stops_before_calendar_access(config_path, monkeypatch,
     result = CliRunner().invoke(cli.app, ["analyze", "--rate", rate])
     factory.assert_not_called()
     assert result.exit_code == 2
-    assert "--rate" in result.output
+    assert "--rate" in Text.from_ansi(result.output).plain
 
 
 @pytest.mark.parametrize(
