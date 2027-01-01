@@ -6,7 +6,7 @@ This Python CLI analyzes Microsoft Graph calendar events and estimates participa
 
 Use Python 3.10+ and `python -m pip install -e ".[dev]"` for the declared development environment. Check `mct --help` from an installed package for CLI changes; do not invoke `mct analyze` as a harmless smoke test because it can authenticate and read a real calendar. Exercise calculations and reporting with synthetic meetings and rates instead.
 
-No test files or pytest configuration were found in the current default tree, despite pytest being a dev dependency. Do not report `pytest` as an established passing gate. For behavior changes, add focused tests of duration, attendee/rate matching, date ranges, aggregation, and export at the production seam, then document the check actually run. Existing release and Sonar workflows are not a substitute for those behavioral tests.
+Run `python -m pytest -q tests` in the installed development environment. For a calculation-only change, `python -m pytest -q tests/test_meeting_costs.py -k "not export"` exercises the calculator and console report without loading Graph. Add focused tests for any behavior you change and include the export and installed entry-point tests in the full run. Create synthetic meetings with `Meeting` and `MeetingAttendee` from `meeting_cost_tracker.meeting`. The Graph adapter converts SDK events into those records.
 
 ## Privacy and release boundaries
 

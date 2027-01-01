@@ -1,6 +1,8 @@
 """Synthetic meetings with independently calculated costs and participant-hours."""
 
 import csv
+import subprocess
+import sys
 from datetime import datetime, timedelta
 from io import StringIO
 
@@ -8,10 +10,21 @@ import pytest
 from rich.console import Console
 
 from meeting_cost_tracker.calculator import CostCalculator
-from meeting_cost_tracker.cli import _export_csv
 from meeting_cost_tracker.config import CostRates
-from meeting_cost_tracker.graph_client import Meeting, MeetingAttendee
+from meeting_cost_tracker.meeting import Meeting, MeetingAttendee
 from meeting_cost_tracker.reporter import ConsoleReporter
+
+
+def test_costs_and_reporting_import_without_the_graph_sdk():
+    # Other tests may have already loaded Graph in this process.
+    script = """
+import sys
+for package in ("azure", "msgraph", "kiota_abstractions"):
+    sys.modules[package] = None
+from meeting_cost_tracker.calculator import CostCalculator
+from meeting_cost_tracker.reporter import ConsoleReporter
+"""
+    subprocess.run([sys.executable, "-c", script], check=True, timeout=15)
 
 
 def person(email, status="accepted", name=None):
@@ -155,6 +168,8 @@ def test_analytics_use_the_same_people_and_units(calculator, costs):
 
 
 def test_export_independently_matches_both_meetings(costs, tmp_path):
+    from meeting_cost_tracker.cli import _export_csv
+
     path = tmp_path / "report.csv"
     _export_csv(costs, str(path))
     with path.open(newline="") as stream:

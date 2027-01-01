@@ -9,42 +9,13 @@ import os
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Any
-from dataclasses import dataclass
 
 from azure.identity import DeviceCodeCredential, TokenCachePersistenceOptions
 from msgraph import GraphServiceClient
 from kiota_abstractions.base_request_configuration import RequestConfiguration
 from msgraph.generated.users.item.calendar_view.calendar_view_request_builder import CalendarViewRequestBuilder
 
-
-@dataclass
-class MeetingAttendee:
-    """Represents a meeting attendee."""
-    email: Optional[str]
-    name: Optional[str]
-    response_status: str  # accepted, tentative, declined, none
-    is_organizer: bool = False
-    is_optional: bool = False
-
-    @property
-    def normalized_email(self) -> str:
-        """Use the same address for matching participants and hourly rates."""
-        return (self.email or "").strip().lower()
-
-
-@dataclass
-class Meeting:
-    """Represents a calendar meeting."""
-    id: str
-    subject: str
-    start_time: datetime
-    end_time: datetime
-    duration_minutes: float
-    organizer: Optional[MeetingAttendee]
-    attendees: List[MeetingAttendee]
-    is_recurring: bool
-    location: Optional[str]
-    is_online_meeting: bool
+from .meeting import Meeting, MeetingAttendee
 
 
 class GraphMeetingClient:
