@@ -21,13 +21,10 @@ This tool requires Microsoft Graph API access to read calendar events for cost c
 Create `~/.meeting-cost-tracker/config.yaml`:
 
 ```yaml
-azure:
-  tenant_id: "your-tenant-id"
-  client_id: "your-client-id"  # Required - no default
-  
-cost_model:
-  default_hourly_rate: 150.00
-  currency: "USD"
+client_id: "your-client-id"  # Required - no default
+tenant_id: "common"         # Or your tenant ID
+costs:
+  default_rate: 150.00
 ```
 
 **Important:** You must provide your own client_id. There is no default - this prevents accidental use of shared credentials.

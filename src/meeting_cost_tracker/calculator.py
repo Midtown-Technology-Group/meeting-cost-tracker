@@ -3,8 +3,7 @@ Cost calculation engine for meetings.
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
-from datetime import datetime
+from typing import Dict, List, Tuple
 
 from .config import CostRates
 from .graph_client import Meeting, MeetingAttendee
@@ -17,8 +16,8 @@ class MeetingCost:
     total_cost: float
     duration_hours: float
     attendee_count: int
-    cost_breakdown: Dict[str, float]  # email -> cost
-    unassigned_attendees: List[str]  # Emails without rates
+    cost_breakdown: Dict[str, float]  # email or meeting-local label -> cost
+    unassigned_attendees: List[str]  # Participants without rates
     
     @property
     def cost_per_hour(self) -> float:
@@ -44,7 +43,7 @@ class CostAnalytics:
     total_meeting_hours: float
     total_attendee_hours: float
     average_meeting_cost: float
-    average_meeting_duration: float
+    average_meeting_duration: float  # hours
     average_attendees_per_meeting: float
     most_expensive_meetings: List[MeetingCost]
     top_attendees_by_cost: List[Tuple[str, float, int]]  # (email, total_cost, meeting_count)
@@ -60,86 +59,57 @@ class CostCalculator:
     def __init__(self, rates: CostRates):
         self.rates = rates
     
-    def get_rate_for_attendee(self, attendee: MeetingAttendee) -> Optional[float]:
-        """Determine hourly rate for an attendee.
-        
-        Tries in order:
-        1. Per-person rate by email
-        2. Role-based rate (if role info available)
-        3. Organization rate by email domain
-        4. Default rate
-        """
-        if not attendee.email:
-            return self.rates.default_rate
-        
-        email_lower = attendee.email.lower()
-        
-        # Check per-person rate
-        if email_lower in self.rates.person_rates:
-            return self.rates.person_rates[email_lower]
-        
-        # Check organization rate by domain
-        if "@" in email_lower:
-            domain = email_lower.split("@")[1]
-            if domain in self.rates.org_rates:
-                return self.rates.org_rates[domain]
-        
-        # Default rate
+    def get_rate_for_attendee(self, attendee: MeetingAttendee) -> float:
+        """Prefer a person rate, then the email domain, then the default."""
+        email = attendee.normalized_email
+        if email and email in self.rates.person_rates:
+            return self.rates.person_rates[email]
+        if "@" in email:
+            domain = email.rsplit("@", 1)[1]
+            return self.rates.org_rates.get(domain, self.rates.default_rate)
         return self.rates.default_rate
-    
+
+    @staticmethod
+    def _participants(meeting: Meeting) -> dict[str, MeetingAttendee]:
+        """Include the organizer once and ignore declines before matching addresses."""
+        participants = {}
+        if meeting.organizer:
+            participants[meeting.organizer.normalized_email or "organizer"] = meeting.organizer
+
+        for index, attendee in enumerate(meeting.attendees, start=1):
+            if (attendee.response_status or "").lower() == "declined":
+                continue
+            email = attendee.normalized_email
+            if email:
+                participants.setdefault(email, attendee)
+            else:
+                # Display names must neither merge people nor supply an email domain.
+                name = attendee.name if attendee.name and "@" not in attendee.name else "attendee"
+                participants[f"{name} (#{index})"] = attendee
+        return participants
+
     def calculate_meeting_cost(self, meeting: Meeting) -> MeetingCost:
-        """Calculate cost for a single meeting."""
+        """Calculate cost and participant time from the same set of people."""
         duration_hours = meeting.duration_minutes / 60
-        
+        participants = self._participants(meeting)
         cost_breakdown = {}
         unassigned = []
-        total_cost = 0.0
-        
-        # Cost for organizer
-        if meeting.organizer:
-            rate = self.get_rate_for_attendee(meeting.organizer)
+        for label, participant in participants.items():
+            rate = self.get_rate_for_attendee(participant)
             if rate:
-                organizer_cost = rate * duration_hours
-                cost_breakdown[meeting.organizer.email or "organizer"] = organizer_cost
-                total_cost += organizer_cost
+                cost_breakdown[label] = rate * duration_hours
             else:
-                unassigned.append(meeting.organizer.email or "organizer")
-        
-        # Cost for attendees
-        for attendee in meeting.attendees:
-            # Skip if declined
-            if attendee.response_status == "declined":
-                continue
-            
-            rate = self.get_rate_for_attendee(attendee)
-            if rate:
-                attendee_cost = rate * duration_hours
-                email = attendee.email or attendee.name or f"attendee_{len(cost_breakdown)}"
-                cost_breakdown[email] = cost_breakdown.get(email, 0) + attendee_cost
-                total_cost += attendee_cost
-            else:
-                if attendee.email:
-                    unassigned.append(attendee.email)
-        
-        # Count unique attendees (excluding organizer if also in attendees)
-        attendee_count = len(meeting.attendees)
-        if meeting.organizer:
-            organizer_in_attendees = any(
-                a.email and a.email.lower() == meeting.organizer.email.lower()
-                for a in meeting.attendees if a.email
-            )
-            if not organizer_in_attendees:
-                attendee_count += 1
-        
+                unassigned.append(label)
+
         return MeetingCost(
             meeting=meeting,
-            total_cost=total_cost,
+            total_cost=sum(cost_breakdown.values(), 0.0),
             duration_hours=duration_hours,
-            attendee_count=attendee_count,
+            attendee_count=len(participants),
             cost_breakdown=cost_breakdown,
             unassigned_attendees=unassigned,
         )
-    
+
     def calculate_analytics(self, meeting_costs: List[MeetingCost]) -> CostAnalytics:
         """Calculate aggregated analytics from meeting costs."""
         if not meeting_costs:
@@ -170,12 +140,18 @@ class CostCalculator:
         sorted_by_cost = sorted(meeting_costs, key=lambda x: x.total_cost, reverse=True)
         most_expensive = sorted_by_cost[:10]  # Top 10
         
-        # Aggregate by attendee
-        attendee_costs: Dict[str, Tuple[float, int]] = {}  # email -> (total_cost, meeting_count)
-        for mc in meeting_costs:
-            for email, cost in mc.cost_breakdown.items():
-                current = attendee_costs.get(email, (0.0, 0))
-                attendee_costs[email] = (current[0] + cost, current[1] + 1)
+        # Only an email address can identify a participant across meetings.
+        attendee_costs: dict[str, tuple[float, int]] = {}
+        cost_by_org: dict[str, float] = {}
+        for number, mc in enumerate(meeting_costs, start=1):
+            for label, cost in mc.cost_breakdown.items():
+                if "@" in label:
+                    domain = label.rsplit("@", 1)[1]
+                    cost_by_org[domain] = cost_by_org.get(domain, 0.0) + cost
+                else:
+                    label = f"{label} (meeting {number})"
+                current = attendee_costs.get(label, (0.0, 0))
+                attendee_costs[label] = (current[0] + cost, current[1] + 1)
         
         top_attendees = sorted(
             [(email, cost, count) for email, (cost, count) in attendee_costs.items()],
@@ -189,14 +165,6 @@ class CostCalculator:
             day = mc.meeting.start_time.strftime("%Y-%m-%d")
             cost_by_day[day] = cost_by_day.get(day, 0.0) + mc.total_cost
         
-        # Cost by organization
-        cost_by_org: Dict[str, float] = {}
-        for mc in meeting_costs:
-            for email in mc.cost_breakdown.keys():
-                if "@" in email:
-                    org = email.split("@")[1]
-                    cost_by_org[org] = cost_by_org.get(org, 0.0) + mc.cost_breakdown[email]
-        
         # Potential savings calculations
         potential_savings_30min = 0.0
         potential_savings_15min = 0.0
@@ -204,7 +172,6 @@ class CostCalculator:
         for mc in meeting_costs:
             duration = mc.duration_hours
             cost_per_hour = mc.cost_per_hour
-            attendee_count = mc.attendee_count
             
             # If meeting > 30 min, what if it was 30 min?
             if duration > 0.5:
@@ -222,7 +189,7 @@ class CostCalculator:
             total_meeting_hours=total_meeting_hours,
             total_attendee_hours=total_attendee_hours,
             average_meeting_cost=total_cost / total_meetings,
-            average_meeting_duration=sum(mc.duration_hours for mc in meeting_costs) / total_meetings,
+            average_meeting_duration=total_meeting_hours / total_meetings,
             average_attendees_per_meeting=sum(mc.attendee_count for mc in meeting_costs) / total_meetings,
             most_expensive_meetings=most_expensive,
             top_attendees_by_cost=top_attendees,

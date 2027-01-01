@@ -3,9 +3,11 @@ Configuration models for Meeting Cost Tracker.
 """
 
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict
+
 from pydantic import BaseModel, Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, SettingsConfigDict, YamlConfigSettingsSource
+from yaml import YAMLError
 
 
 class CostRates(BaseModel):
@@ -32,6 +34,17 @@ class CostRates(BaseModel):
     # Organization rates (domain -> hourly rate)
     org_rates: Dict[str, float] = Field(default_factory=dict, description="Organization domain rates")
 
+    @field_validator("person_rates", "org_rates", mode="before")
+    @classmethod
+    def empty_rate_table(cls, value):
+        """A table with only comments in the example YAML parses as null."""
+        return {} if value is None else value
+
+    @field_validator("person_rates", "org_rates")
+    @classmethod
+    def normalize_addresses(cls, rates: dict[str, float]) -> dict[str, float]:
+        return {key.strip().lower(): rate for key, rate in rates.items()}
+
 
 class AppConfig(BaseSettings):
     """Main application configuration."""
@@ -53,6 +66,19 @@ class AppConfig(BaseSettings):
     
     # Cache settings
     cache_dir: Path = Field(default=Path.home() / ".meeting-cost-tracker" / "cache")
+
+    @classmethod
+    def settings_customise_sources(
+        cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
+    ):
+        """Keep existing overrides ahead of the user's YAML defaults."""
+        return (
+            init_settings,
+            env_settings,
+            dotenv_settings,
+            file_secret_settings,
+            YamlConfigSettingsSource(settings_cls),
+        )
     
     @field_validator('cache_dir')
     @classmethod
@@ -65,5 +91,8 @@ def load_config() -> AppConfig:
     """Load configuration from file."""
     try:
         return AppConfig()
-    except Exception:
-        return AppConfig()
+    except (OSError, TypeError, ValueError, YAMLError):
+        # Parser and validation errors can contain confidential addresses and rates.
+        raise ValueError(
+            "Check ~/.meeting-cost-tracker/config.yaml and environment settings"
+        ) from None

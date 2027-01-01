@@ -103,7 +103,7 @@ def analyze(
     
     # Load config
     config = load_config()
-    if rate:
+    if rate is not None:
         config.costs.default_rate = rate
     
     # Run async analysis
@@ -129,7 +129,7 @@ async def _run_analysis(
         task = progress.add_task("Fetching meetings from Microsoft Graph...", total=None)
         
         # Get meetings
-        graph_client = create_graph_client()
+        graph_client = create_graph_client(tenant_id=config.tenant_id, client_id=config.client_id)
         meetings = await graph_client.get_meetings(start_date, end_date)
         
         progress.update(task, description=f"Processing {len(meetings)} meetings...")

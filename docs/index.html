@@ -21,7 +21,7 @@
             </div>
             <h1>Meeting Cost Tracker</h1>
             <p class="tagline">Know what your meetings really cost</p>
-            <p class="description">Calculate the true cost of Microsoft Teams meetings based on participant time and hourly rates. A 60-minute meeting with 8 people at $150/hr costs <strong>$1,800</strong>. Get the data to justify fewer, shorter meetings.</p>
+            <p class="description">Estimate Microsoft Teams meeting costs from participant time and hourly rates. A 60-minute meeting with 8 people at $150/hr costs <strong>$1,200</strong>. Get the data to justify fewer, shorter meetings.</p>
             <div class="cta-buttons">
                 <a href="https://github.com/Midtown-Technology-Group/meeting-cost-tracker" class="btn btn-primary">View on GitHub</a>
                 <a href="#install" class="btn btn-secondary">Get Started</a>
@@ -37,7 +37,7 @@
                     <div class="feature">
                         <div class="feature-icon">💰</div>
                         <h3>Cost Calculation</h3>
-                        <p>Automatically calculates meeting cost: duration × attendees × hourly rate. See the real price tag of every meeting.</p>
+                        <p>Multiply the scheduled hours by the sum of participant rates. The organizer counts once and declined invitations add no cost.</p>
                     </div>
                     <div class="feature">
                         <div class="feature-icon">📊</div>
@@ -47,7 +47,7 @@
                     <div class="feature">
                         <div class="feature-icon">⚙️</div>
                         <h3>Flexible Cost Models</h3>
-                        <p>Per-person rates, role-based pricing, or organization-wide defaults. Configure once, analyze forever.</p>
+                        <p>Set individual hourly rates, organization rates by email domain and a default for everyone else.</p>
                     </div>
                     <div class="feature">
                         <div class="feature-icon">📈</div>
@@ -119,11 +119,11 @@ pip install -e .</code>
                     <div class="install-method">
                         <h3>First Run</h3>
                         <div class="code-block">
-                            <code># Authenticate with Microsoft Graph
-mct analyze --weeks 1
+                            <code># Configure your client ID and rates
+code ~/.meeting-cost-tracker/config.yaml
 
-# Configure rates
-code ~/.meeting-cost-tracker/config.yaml</code>
+# Authenticate with Microsoft Graph
+mct analyze --weeks 1</code>
                         </div>
                     </div>
                 </div>
@@ -136,20 +136,14 @@ code ~/.meeting-cost-tracker/config.yaml</code>
                 <div class="code-example">
                     <div class="code-header">~/.meeting-cost-tracker/config.yaml</div>
                     <div class="code-block">
-                        <code>costs:
+                        <code>client_id: "your-client-id"
+costs:
   default_rate: 100.0  # Default hourly rate
   
   # Per-person rates
   person_rates:
     john.smith@company.com: 150.0
     jane.doe@company.com: 200.0
-  
-  # Role-based rates
-  role_rates:
-    engineer: 100.0
-    manager: 150.0
-    director: 200.0
-    c_level: 300.0
   
   # Organization rates (by domain)
   org_rates:
@@ -200,7 +194,7 @@ code ~/.meeting-cost-tracker/config.yaml</code>
                         Meeting Cost = Duration (hours) × Σ Attendee Hourly Rates
                     </div>
                     <div class="example">
-                        <strong>Example:</strong> 60-minute meeting with 8 people at $150/hr = <span class="cost">$1,800</span>
+                        <strong>Example:</strong> 60-minute meeting with 8 people including the organizer at $150/hr = <span class="cost">$1,200</span>
                     </div>
                 </div>
             </div>
