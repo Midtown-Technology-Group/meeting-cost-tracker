@@ -1,0 +1,4 @@
+# The editable checkout must match the CLI version tested by test_entrypoints.py.
+# Its build and dev dependencies come from the hash-checked application lock.
+-e .
+meeting-cost-tracker[dev]==0.1.0
