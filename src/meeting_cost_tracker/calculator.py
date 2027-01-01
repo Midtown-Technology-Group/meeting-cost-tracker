@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
 from .config import CostRates
-from .graph_client import Meeting, MeetingAttendee
+from .meeting import Meeting, MeetingAttendee
 
 
 @dataclass

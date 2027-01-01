@@ -11,6 +11,13 @@ from msgraph.generated.models.event import Event
 from msgraph.generated.models.event_collection_response import EventCollectionResponse
 
 
+def test_graph_client_still_exports_the_shared_meeting_types():
+    from meeting_cost_tracker import graph_client, meeting
+
+    assert graph_client.Meeting is meeting.Meeting
+    assert graph_client.MeetingAttendee is meeting.MeetingAttendee
+
+
 def test_calendar_view_uses_date_range_and_follows_pages():
     from meeting_cost_tracker.graph_client import GraphMeetingClient
 
