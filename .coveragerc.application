@@ -1,0 +1,10 @@
+[run]
+branch = True
+parallel = True
+relative_files = True
+source = src
+patch = subprocess
+data_file = build/application-coverage/.coverage
+
+[xml]
+output = build/application-coverage/coverage.xml

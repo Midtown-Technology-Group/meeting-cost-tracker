@@ -26,6 +26,11 @@ class MeetingAttendee:
     is_organizer: bool = False
     is_optional: bool = False
 
+    @property
+    def normalized_email(self) -> str:
+        """Use the same address for matching participants and hourly rates."""
+        return (self.email or "").strip().lower()
+
 
 @dataclass
 class Meeting:
@@ -52,13 +57,13 @@ class GraphMeetingClient:
         
         Args:
             tenant_id: Azure AD tenant ID (default: common for multi-tenant apps)
-            client_id: Azure AD app client ID. If None, uses default app.
+            client_id: Required Azure AD app client ID.
         """
         self.tenant_id = tenant_id
         if not client_id:
             raise ValueError(
                 "client_id is required. Set it in ~/.meeting-cost-tracker/config.yaml "
-                "or environment variable MEETING_COST_TRACKER_CLIENT_ID"
+                "or environment variable CLIENT_ID"
             )
         self.client_id = client_id
         self._client: Optional[GraphServiceClient] = None

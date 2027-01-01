@@ -25,7 +25,7 @@ class ConsoleReporter:
             f"[cyan]{analytics.total_meeting_hours:.1f}[/cyan] hours\n"
             f"[cyan]{analytics.total_attendee_hours:.1f}[/cyan] attendee-hours\n\n"
             f"Average: [yellow]${analytics.average_meeting_cost:.2f}[/yellow] per meeting, "
-            f"[yellow]{analytics.average_meeting_duration:.1f} min[/yellow] duration, "
+            f"[yellow]{analytics.average_meeting_duration * 60:.1f} min[/yellow] duration, "
             f"[yellow]{analytics.average_attendees_per_meeting:.1f}[/yellow] attendees",
             title="Meeting Cost Summary",
             border_style="green",

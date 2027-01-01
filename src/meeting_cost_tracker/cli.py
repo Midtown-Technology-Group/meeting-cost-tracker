@@ -103,8 +103,13 @@ def analyze(
     
     # Load config
     config = load_config()
-    if rate:
-        config.costs.default_rate = rate
+    if rate is not None:
+        try:
+            config.costs.default_rate = rate
+        except ValueError:
+            raise typer.BadParameter(
+                "Use a finite, nonnegative hourly rate", param_hint="--rate"
+            ) from None
     
     # Run async analysis
     asyncio.run(_run_analysis(start_date, end_date, config, export, top, savings))
@@ -129,7 +134,7 @@ async def _run_analysis(
         task = progress.add_task("Fetching meetings from Microsoft Graph...", total=None)
         
         # Get meetings
-        graph_client = create_graph_client()
+        graph_client = create_graph_client(tenant_id=config.tenant_id, client_id=config.client_id)
         meetings = await graph_client.get_meetings(start_date, end_date)
         
         progress.update(task, description=f"Processing {len(meetings)} meetings...")
