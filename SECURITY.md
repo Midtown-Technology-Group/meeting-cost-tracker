@@ -22,12 +22,15 @@ Create `~/.meeting-cost-tracker/config.yaml`:
 
 ```yaml
 client_id: "your-client-id"  # Required - no default
-tenant_id: "common"         # Or your tenant ID
+tenant_id: "your-tenant-id"
 costs:
   default_rate: 150.00
 ```
 
 **Important:** You must provide your own client_id. There is no default - this prevents accidental use of shared credentials.
+
+For the single-tenant registration below, set `tenant_id` to the Directory (tenant) ID.
+For a multi-tenant registration, you can omit `tenant_id` to use the default `common`.
 
 ### Getting Credentials
 
