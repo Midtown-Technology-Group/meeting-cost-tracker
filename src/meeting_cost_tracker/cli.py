@@ -104,7 +104,12 @@ def analyze(
     # Load config
     config = load_config()
     if rate is not None:
-        config.costs.default_rate = rate
+        try:
+            config.costs.default_rate = rate
+        except ValueError:
+            raise typer.BadParameter(
+                "Use a finite, nonnegative hourly rate", param_hint="--rate"
+            ) from None
     
     # Run async analysis
     asyncio.run(_run_analysis(start_date, end_date, config, export, top, savings))

@@ -52,7 +52,8 @@ costs:
 
 The calculator matches email addresses and domains case-insensitively. A person rate
 takes priority over a domain rate, then the default applies. `--rate` overrides only
-the default. Calendar events supply no job role, so `role_rates` do not affect estimates.
+the default. Rates must be finite and nonnegative. A zero rate counts time without
+adding cost. Calendar events supply no job role, so `role_rates` do not affect estimates.
 Keep `mct config` output private because it lists individual rates.
 
 ## Features

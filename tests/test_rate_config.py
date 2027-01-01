@@ -38,7 +38,7 @@ YAML = """\
 client_id: offline-client
 tenant_id: offline-tenant
 costs:
-  default_rate: 90
+  default_rate: "90"
   person_rates:
     Host@Example.org: 180
   org_rates:
@@ -86,11 +86,52 @@ def test_commented_out_rate_tables_do_not_invalidate_the_default(config_path):
     assert load_config().costs == CostRates(default_rate=95)
 
 
-@pytest.mark.parametrize("invalid", ["costs: [", "costs: {default_rate: invalid}"])
+def test_source_precedence_applies_to_normalized_rate_keys(config_path, tmp_path, monkeypatch):
+    config_path.write_text(
+        "costs:\n  person_rates: {host@example.org: 60}\n  org_rates: {example.org: 40}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / ".env").write_text(
+        """COSTS='{"person_rates":{"HOST@EXAMPLE.ORG":70},"org_rates":{"EXAMPLE.ORG":45}}'\n""",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv(
+        "COSTS", '{"person_rates":{"host@example.org":180},"org_rates":{"example.org":120}}'
+    )
+    rates = load_config().costs
+    assert rates.person_rates == {"host@example.org": 180}
+    assert rates.org_rates == {"example.org": 120}
+    assert AppConfig(costs={"org_rates": {"Example.Org": 80}}).costs.org_rates == {
+        "example.org": 80
+    }
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        "costs: [",
+        "costs: {default_rate: invalid}",
+        "costs: {default_rate: .nan}",
+        "costs: {default_rate: true}",
+        "costs: {person_rates: {host@example.org: -44}}",
+        "costs: {org_rates: {example.org: .inf}}",
+    ],
+)
 def test_invalid_file_does_not_silently_use_defaults(config_path, invalid):
     config_path.write_text(invalid, encoding="utf-8")
-    with pytest.raises(ValueError, match="config"):
+    with pytest.raises(ValueError, match="config") as error:
         load_config()
+    assert "host@example.org" not in str(error.value)
+
+
+@pytest.mark.parametrize("rate", ["nan", "inf", "-44"])
+def test_invalid_override_stops_before_calendar_access(config_path, monkeypatch, rate):
+    factory = Mock()
+    monkeypatch.setattr(cli, "create_graph_client", factory)
+    result = CliRunner().invoke(cli.app, ["analyze", "--rate", rate])
+    factory.assert_not_called()
+    assert result.exit_code == 2
+    assert "--rate" in result.output
 
 
 @pytest.mark.parametrize(

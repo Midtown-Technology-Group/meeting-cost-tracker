@@ -93,7 +93,7 @@ Required Graph API permissions:
 ## Input Validation
 
 - Date formats strictly validated (ISO 8601)
-- Cost rates validated as positive numbers
+- Hourly rates must be finite and nonnegative. A zero rate leaves the participant's time unpriced.
 - Attendee emails validated for format
 - No shell execution of user input
 
